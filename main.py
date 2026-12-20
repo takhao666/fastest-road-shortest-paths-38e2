@@ -4,9 +4,15 @@
 Reads the single /input/<id>.in file (MAKEFUN_INPUT_DIR overrides the
 directory) and writes one "reachable sum" line per map to
 /output/<id>.out (MAKEFUN_OUTPUT_DIR overrides).
+
+Speed notes: one bulk int parse of the whole file, adjacency as lists of
+(v, w) tuples, a binary heap with lazy deletion, self-loops dropped at
+build time, and every hot-loop name bound to a local.
 """
-import heapq
 import os
+from heapq import heapify, heappop, heappush
+
+INF = 1 << 62
 
 
 def solve():
@@ -15,34 +21,43 @@ def solve():
     name = next(f for f in os.listdir(in_dir) if f.endswith(".in"))
     with open(os.path.join(in_dir, name), "rb") as fh:
         data = fh.read()
-    it = iter(map(int, data.split()))
-    t = next(it)
+    nums = list(map(int, data.split()))
+    pos = 1
     out = []
-    for _ in range(t):
-        n = next(it); m = next(it); s = next(it)
-        hubs = [next(it) for _ in range(s)]
+    append = out.append
+    for _ in range(nums[0]):
+        n = nums[pos]; m = nums[pos + 1]; s = nums[pos + 2]
+        pos += 3
+        hubs = nums[pos:pos + s]
+        pos += s
         adj = [[] for _ in range(n)]
-        for _ in range(m):
-            u = next(it); v = next(it); w = next(it)
-            adj[u].append((v, w))
-        dist = [None] * n
+        end = pos + 3 * m
+        while pos < end:
+            u = nums[pos]; v = nums[pos + 1]
+            if u != v:
+                adj[u].append((v, nums[pos + 2]))
+            pos += 3
+        dist = [INF] * n
         heap = []
         for h in hubs:
             dist[h] = 0
             heap.append((0, h))
-        heapq.heapify(heap)
+        heapify(heap)
+        pop = heappop; push = heappush
         while heap:
-            d, u = heapq.heappop(heap)
+            d, u = pop(heap)
             if d != dist[u]:
                 continue
             for v, w in adj[u]:
                 nd = d + w
-                dv = dist[v]
-                if dv is None or nd < dv:
+                if nd < dist[v]:
                     dist[v] = nd
-                    heapq.heappush(heap, (nd, v))
-        reach = [d for d in dist if d is not None]
-        out.append(f"{len(reach)} {sum(reach)}")
+                    push(heap, (nd, v))
+        cnt = 0; total = 0
+        for d in dist:
+            if d != INF:
+                cnt += 1; total += d
+        append(f"{cnt} {total}")
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, name[:-3] + ".out"), "w") as fh:
         fh.write("\n".join(out) + "\n")
