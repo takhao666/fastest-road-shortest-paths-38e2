@@ -21,6 +21,7 @@ def solve():
     name = next(f for f in os.listdir(in_dir) if f.endswith(".in"))
     with open(os.path.join(in_dir, name), "rb") as fh:
         data = fh.read()
+    # map(int, ...) over split bytes is the fastest stdlib bulk parse here
     nums = list(map(int, data.split()))
     pos = 1
     out = []
@@ -40,8 +41,9 @@ def solve():
         dist = [INF] * n
         heap = []
         for h in hubs:
-            dist[h] = 0
-            heap.append((0, h))
+            if dist[h]:  # skip duplicate hubs, they add no shorter path
+                dist[h] = 0
+                heap.append((0, h))
         heapify(heap)
         pop = heappop; push = heappush
         while heap:
@@ -53,14 +55,16 @@ def solve():
                 if nd < dist[v]:
                     dist[v] = nd
                     push(heap, (nd, v))
+        # reachable count and distance sum in one pass over final distances
         cnt = 0; total = 0
         for d in dist:
             if d != INF:
                 cnt += 1; total += d
         append(f"{cnt} {total}")
     os.makedirs(out_dir, exist_ok=True)
+    payload = "\n".join(out) + "\n"
     with open(os.path.join(out_dir, name[:-3] + ".out"), "w") as fh:
-        fh.write("\n".join(out) + "\n")
+        fh.write(payload)
 
 
 if __name__ == "__main__":
